@@ -38,7 +38,7 @@ jobs:
 
 
       - name: Install npm dependencies
-        run: npm ci || npm install
+        run: npm install --legacy-peer-deps
 
       - name: Build web app (Vite)
         run: npm run build
