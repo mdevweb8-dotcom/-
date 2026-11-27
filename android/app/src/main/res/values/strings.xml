@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ومضة الضرب</string>
+    <string name="title_activity_main">ومضة الضرب</string>
+    <string name="package_name">com.wamdat.aldarb</string>
+    <string name="custom_url_scheme">com.wamdat.aldarb</string>
+</resources>
