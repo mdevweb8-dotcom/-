@@ -18,6 +18,7 @@ import {
 } from '../data/tablesData';
 import { UserProgressState } from '../types';
 import { playTone, speakArabicMath } from '../utils/sound';
+import { instantPressProps } from '../utils/instantPress';
 import { MathExpr } from './MathExpr';
 import { VisualTrickSimulator } from './VisualTrickSimulator';
 
@@ -444,6 +445,7 @@ function UnlockQuizView({
   const [phase, setPhase] = useState<'ready' | 'running' | 'summary'>('ready');
   const [strict5s, setStrict5s] = useState(false);
   const [inputMode, setInputMode] = useState<'choices' | 'keypad'>('choices');
+  const [autoSubmitKeypad, setAutoSubmitKeypad] = useState(true);
   const [questions, setQuestions] = useState<number[]>([]);
   const [qIndex, setQIndex] = useState(0);
   const [choices, setChoices] = useState<number[]>([]);
@@ -454,6 +456,8 @@ function UnlockQuizView({
 
   const startTimeRef = useRef<number>(0);
   const timerRef = useRef<number | null>(null);
+  const outcomesRef = useRef<QuestionOutcome[]>([]);
+  const autoAdvanceRef = useRef<number | null>(null);
 
   const currentFactor = questions[qIndex] ?? 1;
   const correctAnswer = table * currentFactor;
@@ -462,6 +466,13 @@ function UnlockQuizView({
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  }, []);
+
+  const clearAutoAdvance = useCallback(() => {
+    if (autoAdvanceRef.current !== null) {
+      window.clearTimeout(autoAdvanceRef.current);
+      autoAdvanceRef.current = null;
     }
   }, []);
 
@@ -476,57 +487,17 @@ function UnlockQuizView({
   }, [stopTimer]);
 
   useEffect(() => {
-    return () => stopTimer();
-  }, [stopTimer]);
-
-  const submitAnswer = useCallback(
-    (answer: number | null, timedOut = false) => {
-      if (feedback) return;
+    return () => {
       stopTimer();
-      const timeMs = Math.max(120, Math.round(performance.now() - startTimeRef.current));
-      const timeSec = Number((timeMs / 1000).toFixed(2));
-      const isCorrect = !timedOut && answer === correctAnswer;
-
-      playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
-      onRecordAnswer(table, currentFactor, isCorrect, timeMs);
-
-      const outcome: QuestionOutcome = {
-        factor: currentFactor,
-        userAnswer: answer,
-        correctAnswer,
-        isCorrect,
-        timeSec,
-        timedOut,
-      };
-      setFeedback(outcome);
-      setOutcomes((prev) => [...prev, outcome]);
-    },
-    [feedback, stopTimer, correctAnswer, soundEnabled, onRecordAnswer, table, currentFactor]
-  );
-
-  // Strict 5-second cutoff handler
-  useEffect(() => {
-    if (phase === 'running' && strict5s && !feedback && elapsedMs >= 5000) {
-      submitAnswer(null, true);
-    }
-  }, [phase, strict5s, feedback, elapsedMs, submitAnswer]);
-
-  const startQuiz = () => {
-    const order = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    setQuestions(order);
-    setQIndex(0);
-    setOutcomes([]);
-    setFeedback(null);
-    setTypedValue('');
-    setChoices(generateSmartChoices(table * order[0], table));
-    setPhase('running');
-    startQuestionTimer();
-  };
+      clearAutoAdvance();
+    };
+  }, [stopTimer, clearAutoAdvance]);
 
   const advanceNext = useCallback(() => {
+    clearAutoAdvance();
     if (qIndex + 1 >= questions.length) {
       stopTimer();
-      const finalOutcomes = outcomes;
+      const finalOutcomes = outcomesRef.current;
       const score = finalOutcomes.filter((o) => o.isCorrect).length;
       const avgTimeSec =
         finalOutcomes.length > 0
@@ -551,7 +522,79 @@ function UnlockQuizView({
     setTypedValue('');
     setChoices(generateSmartChoices(table * nextFactor, table));
     startQuestionTimer();
-  }, [qIndex, questions, stopTimer, outcomes, onCompleteTest, table, soundEnabled, startQuestionTimer]);
+  }, [clearAutoAdvance, qIndex, questions, stopTimer, onCompleteTest, table, soundEnabled, startQuestionTimer]);
+
+  const submitAnswer = useCallback(
+    (answer: number | null, timedOut = false) => {
+      if (feedback) return;
+      stopTimer();
+      const timeMs = Math.max(120, Math.round(performance.now() - startTimeRef.current));
+      const timeSec = Number((timeMs / 1000).toFixed(2));
+      const isCorrect = !timedOut && answer === correctAnswer;
+
+      playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
+      onRecordAnswer(table, currentFactor, isCorrect, timeMs);
+
+      const outcome: QuestionOutcome = {
+        factor: currentFactor,
+        userAnswer: answer,
+        correctAnswer,
+        isCorrect,
+        timeSec,
+        timedOut,
+      };
+      const updated = [...outcomesRef.current, outcome];
+      outcomesRef.current = updated;
+      setFeedback(outcome);
+      setOutcomes(updated);
+
+      if (isCorrect) {
+        clearAutoAdvance();
+        autoAdvanceRef.current = window.setTimeout(() => {
+          advanceNext();
+        }, 480);
+      }
+    },
+    [feedback, stopTimer, correctAnswer, soundEnabled, onRecordAnswer, table, currentFactor, clearAutoAdvance, advanceNext]
+  );
+
+  // Strict 5-second cutoff handler
+  useEffect(() => {
+    if (phase === 'running' && strict5s && !feedback && elapsedMs >= 5000) {
+      submitAnswer(null, true);
+    }
+  }, [phase, strict5s, feedback, elapsedMs, submitAnswer]);
+
+  const startQuiz = () => {
+    clearAutoAdvance();
+    const order = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    outcomesRef.current = [];
+    setQuestions(order);
+    setQIndex(0);
+    setOutcomes([]);
+    setFeedback(null);
+    setTypedValue('');
+    setChoices(generateSmartChoices(table * order[0], table));
+    setPhase('running');
+    startQuestionTimer();
+  };
+
+  const handleDigitInput = useCallback(
+    (digit: string) => {
+      if (feedback) return;
+      playTone('click', soundEnabled);
+      setTypedValue((prev) => {
+        if (prev.length >= 3) return prev;
+        const nextVal = prev + digit;
+        const targetLen = String(correctAnswer).length;
+        if (autoSubmitKeypad && nextVal.length >= targetLen) {
+          queueMicrotask(() => submitAnswer(Number(nextVal), false));
+        }
+        return nextVal;
+      });
+    },
+    [feedback, soundEnabled, correctAnswer, autoSubmitKeypad, submitAnswer]
+  );
 
   // Keyboard shortcuts during running quiz
   useEffect(() => {
@@ -567,7 +610,7 @@ function UnlockQuizView({
 
       if (inputMode === 'keypad') {
         if (/^[0-9]$/.test(e.key)) {
-          setTypedValue((v) => (v.length < 3 ? v + e.key : v));
+          handleDigitInput(e.key);
         } else if (e.key === 'Backspace') {
           setTypedValue((v) => v.slice(0, -1));
         } else if (e.key === 'Enter' && typedValue.length > 0) {
@@ -578,7 +621,7 @@ function UnlockQuizView({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [phase, feedback, inputMode, typedValue, advanceNext, submitAnswer]);
+  }, [phase, feedback, inputMode, typedValue, advanceNext, submitAnswer, handleDigitInput]);
 
   if (phase === 'ready') {
     return (
@@ -653,10 +696,22 @@ function UnlockQuizView({
           </div>
         </div>
 
+        {inputMode === 'keypad' && (
+          <label className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-700 cursor-pointer">
+            <span>إرسال الإجابة تلقائياً فور كتابة الرقم الأخير (بدون انتظار ضغط تأكيد)</span>
+            <input
+              type="checkbox"
+              checked={autoSubmitKeypad}
+              onChange={(e) => setAutoSubmitKeypad(e.target.checked)}
+              className="w-4 h-4 accent-blue-700 cursor-pointer"
+            />
+          </label>
+        )}
+
         <button
           type="button"
           onClick={startQuiz}
-          className="w-full py-3 px-6 bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold rounded-lg transition-colors cursor-pointer"
+          className="w-full py-4 px-6 bg-blue-700 hover:bg-blue-800 text-white text-base font-bold rounded-xl transition-colors cursor-pointer"
         >
           ابدأ الاختبار الآن
         </button>
@@ -847,54 +902,53 @@ function UnlockQuizView({
       {/* Input Area or Immediate Feedback */}
       {!feedback ? (
         inputMode === 'choices' ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             {choices.map((choice) => (
               <button
                 key={choice}
                 type="button"
-                onClick={() => submitAnswer(choice, false)}
-                className="py-4 px-4 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-600 rounded-xl text-2xl font-bold font-mono-num text-slate-900 transition-colors cursor-pointer"
+                {...instantPressProps(() => submitAnswer(choice, false))}
+                className="min-h-[92px] sm:min-h-[112px] px-6 py-5 bg-slate-50 hover:bg-blue-50 active:bg-blue-100 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-600 rounded-2xl text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 transition-transform cursor-pointer touch-manipulation select-none"
               >
                 {choice}
               </button>
             ))}
           </div>
         ) : (
-          <div className="space-y-3 max-w-xs mx-auto">
-            <div dir="ltr" className="grid grid-cols-3 gap-2">
+          <div className="space-y-3 max-w-xl mx-auto w-full">
+            <div dir="ltr" className="grid grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
                 <button
                   key={digit}
                   type="button"
-                  onClick={() =>
-                    setTypedValue((v) => (v.length < 3 ? v + String(digit) : v))
-                  }
-                  className="py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-lg font-bold font-mono-num cursor-pointer"
+                  {...instantPressProps(() => handleDigitInput(String(digit)))}
+                  className="min-h-[72px] sm:min-h-[84px] bg-slate-50 hover:bg-blue-50 active:bg-blue-100 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-500 rounded-2xl text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900 cursor-pointer touch-manipulation select-none transition-transform"
                 >
                   {digit}
                 </button>
               ))}
               <button
                 type="button"
-                onClick={() => setTypedValue((v) => v.slice(0, -1))}
-                className="py-3 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                {...instantPressProps(() => setTypedValue((v) => v.slice(0, -1)))}
+                className="min-h-[72px] sm:min-h-[84px] bg-slate-100 hover:bg-slate-200 active:scale-[0.98] border-2 border-slate-200 rounded-2xl text-base sm:text-lg font-bold text-slate-700 cursor-pointer touch-manipulation select-none transition-transform"
               >
                 مسح
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setTypedValue((v) => (v.length < 3 ? v + '0' : v))
-                }
-                className="py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-lg font-bold font-mono-num cursor-pointer"
+                {...instantPressProps(() => handleDigitInput('0'))}
+                className="min-h-[72px] sm:min-h-[84px] bg-slate-50 hover:bg-blue-50 active:bg-blue-100 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-500 rounded-2xl text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900 cursor-pointer touch-manipulation select-none transition-transform"
               >
                 0
               </button>
               <button
                 type="button"
                 disabled={typedValue.length === 0}
-                onClick={() => submitAnswer(Number(typedValue), false)}
-                className="py-3 bg-blue-700 hover:bg-blue-800 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer"
+                {...instantPressProps(
+                  () => submitAnswer(Number(typedValue), false),
+                  typedValue.length === 0
+                )}
+                className="min-h-[72px] sm:min-h-[84px] bg-blue-700 hover:bg-blue-800 active:scale-[0.98] disabled:opacity-40 text-white rounded-2xl text-base sm:text-lg font-bold cursor-pointer touch-manipulation select-none transition-transform"
               >
                 تأكيد
               </button>
@@ -942,10 +996,10 @@ function UnlockQuizView({
 
           <button
             type="button"
-            onClick={advanceNext}
-            className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
+            {...instantPressProps(advanceNext)}
+            className="w-full min-h-[56px] py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-base font-bold rounded-xl cursor-pointer touch-manipulation select-none"
           >
-            {qIndex + 1 >= questions.length ? 'عرض النتيجة النهائية' : 'السؤال التالي'}
+            {qIndex + 1 >= questions.length ? 'عرض النتيجة النهائية' : 'السؤال التالي فوراً'}
           </button>
         </div>
       )}

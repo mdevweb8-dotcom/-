@@ -4,6 +4,7 @@ import { generateSmartChoices, getMentalTrick } from '../data/tablesData';
 import { UserProgressState } from '../types';
 import { getUnlockedTablesList } from '../utils/storage';
 import { playTone } from '../utils/sound';
+import { instantPressProps } from '../utils/instantPress';
 import { MathExpr } from './MathExpr';
 
 interface SpeedLabProps {
@@ -294,13 +295,13 @@ export function SpeedLab({ progress, onRecordAnswer }: SpeedLabProps) {
               </div>
 
               {!resultMsg ? (
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-3.5">
                   {choices.map((c) => (
                     <button
                       key={c}
                       type="button"
-                      onClick={() => handleSprintChoice(c)}
-                      className="py-3 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-600 rounded-lg text-xl font-bold font-mono-num text-slate-900 cursor-pointer"
+                      {...instantPressProps(() => handleSprintChoice(c))}
+                      className="min-h-[88px] sm:min-h-[100px] px-4 py-4 bg-white hover:bg-blue-50 active:bg-blue-100 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-600 rounded-2xl text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 transition-transform cursor-pointer touch-manipulation select-none"
                     >
                       {c}
                     </button>
@@ -338,8 +339,8 @@ export function SpeedLab({ progress, onRecordAnswer }: SpeedLabProps) {
                   </p>
                   <button
                     type="button"
-                    onClick={spawnQuestion}
-                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                    {...instantPressProps(spawnQuestion)}
+                    className="w-full min-h-[54px] py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-base font-bold rounded-xl cursor-pointer touch-manipulation select-none"
                   >
                     مسألة جديدة فوراً
                   </button>

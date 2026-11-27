@@ -4,6 +4,7 @@ import { generateSmartChoices } from '../data/tablesData';
 import { UserProgressState } from '../types';
 import { getUnlockedTablesList } from '../utils/storage';
 import { playTone } from '../utils/sound';
+import { instantPressProps } from '../utils/instantPress';
 import { MathExpr } from './MathExpr';
 
 interface MemoryGamesProps {
@@ -248,7 +249,7 @@ function MemoryMatchGame({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           {cards.map((card) => {
             const isMatched = matchedPairs.has(card.pairId);
             const isSelected = selectedId === card.id;
@@ -259,8 +260,8 @@ function MemoryMatchGame({
                 key={card.id}
                 type="button"
                 disabled={isMatched}
-                onClick={() => handleCardTap(card)}
-                className={`h-20 sm:h-24 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center p-2 ${
+                {...instantPressProps(() => handleCardTap(card), isMatched)}
+                className={`min-h-[92px] sm:min-h-[108px] rounded-2xl border-2 text-center transition-transform active:scale-[0.98] cursor-pointer touch-manipulation select-none flex flex-col items-center justify-center p-3 ${
                   isMatched
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60 cursor-default'
                     : isWrong
@@ -273,7 +274,7 @@ function MemoryMatchGame({
                 <span className="text-[11px] opacity-70 mb-1">
                   {card.kind === 'expr' ? 'العملية' : 'الناتج'}
                 </span>
-                <MathExpr className="text-lg sm:text-xl font-bold">{card.text}</MathExpr>
+                <MathExpr className="text-xl sm:text-2xl font-extrabold">{card.text}</MathExpr>
               </button>
             );
           })}
@@ -391,13 +392,13 @@ function SixtySecondBlitzGame({
             </MathExpr>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
             {choices.map((c) => (
               <button
                 key={c}
                 type="button"
-                onClick={() => answer(c)}
-                className="py-4 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-600 rounded-xl text-2xl font-bold font-mono-num text-slate-900 cursor-pointer"
+                {...instantPressProps(() => answer(c))}
+                className="min-h-[92px] sm:min-h-[108px] px-4 py-5 bg-white hover:bg-blue-50 active:bg-blue-100 active:scale-[0.98] border-2 border-slate-200 hover:border-blue-600 rounded-2xl text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 transition-transform cursor-pointer touch-manipulation select-none"
               >
                 {c}
               </button>
@@ -540,21 +541,21 @@ function TrueFalseSprintGame({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
         <button
           type="button"
-          onClick={() => handleChoice(true)}
-          className="py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+          {...instantPressProps(() => handleChoice(true))}
+          className="min-h-[88px] sm:min-h-[100px] py-4 px-4 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white rounded-2xl text-base sm:text-lg font-extrabold inline-flex items-center justify-center gap-2 transition-transform cursor-pointer touch-manipulation select-none"
         >
-          <CheckCircle2 className="w-4 h-4" />
+          <CheckCircle2 className="w-5 h-5" />
           <span>معادلة صحيحة</span>
         </button>
         <button
           type="button"
-          onClick={() => handleChoice(false)}
-          className="py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+          {...instantPressProps(() => handleChoice(false))}
+          className="min-h-[88px] sm:min-h-[100px] py-4 px-4 bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white rounded-2xl text-base sm:text-lg font-extrabold inline-flex items-center justify-center gap-2 transition-transform cursor-pointer touch-manipulation select-none"
         >
-          <XCircle className="w-4 h-4" />
+          <XCircle className="w-5 h-5" />
           <span>خطأ</span>
         </button>
       </div>

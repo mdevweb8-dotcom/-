@@ -16,6 +16,11 @@
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
+
+  button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .font-mono-num {
